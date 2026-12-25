@@ -9,7 +9,7 @@ import requests
 from dotenv import load_dotenv
 
 from .parser import parse_page
-from .storage import upsert_record, count_records, set_progress
+from .storage import upsert_record, count_records, has_source_url, set_progress
 
 load_dotenv()
 
@@ -42,7 +42,7 @@ def collect():
     robots.parse(robots_response.text.splitlines())
 
     base_host = urlparse(BASE_URL).netloc.lower()
-    done, skipped = 0, 0
+    done, skipped, already_saved = 0, 0, 0
     for index, url in enumerate(urls, start=1):
         parsed = urlparse(url)
         if parsed.scheme != "https" or parsed.netloc.lower() != base_host:
@@ -50,6 +50,9 @@ def collect():
             continue
         if not robots.can_fetch(USER_AGENT, url):
             skipped += 1
+            continue
+        if has_source_url(url):
+            already_saved += 1
             continue
         response = session.get(url, timeout=TIMEOUT)
         if response.status_code in (401, 403, 429):
@@ -63,6 +66,7 @@ def collect():
             "target_limit": MAX_PAGES,
             "approved_urls": len(urls),
             "processed_this_run": done,
+            "already_saved": already_saved,
             "skipped": skipped,
             "stored_total": count_records(),
             "last_url": url,
@@ -70,4 +74,9 @@ def collect():
         })
         if index < len(urls):
             time.sleep(DELAY)
-    return {"processed": done, "skipped": skipped, "stored_total": count_records()}
+    return {
+        "processed": done,
+        "already_saved": already_saved,
+        "skipped": skipped,
+        "stored_total": count_records()
+    }
