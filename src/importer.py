@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .storage import upsert_record, count_records
 
-TEXT_FIELDS = (
+TEXT_FIELDS = (\n    "source_url",
     "canonical_url", "name", "brand", "description", "image_url",
     "release_year", "perfumer", "gender", "concentration",
     "fragrance_family", "rating", "rating_count",
