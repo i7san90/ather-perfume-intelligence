@@ -63,7 +63,7 @@ def collect():
         response.raise_for_status()
         content_type = response.headers.get("Content-Type", "").lower()
         if "text/html" not in content_type:
-            raise RuntimeError(f"Unexpected content type for {url}: {content_type or "missing"}; stopped.")
+            raise RuntimeError(f"Unexpected content type for {url}: {content_type or 'missing'}; stopped.")
         record = parse_page(response.text, url)
         record["retrieved_at"] = datetime.now(timezone.utc).isoformat()
         upsert_record(record)
