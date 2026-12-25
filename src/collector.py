@@ -1,0 +1,73 @@
+import os
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+from urllib.robotparser import RobotFileParser
+
+import requests
+from dotenv import load_dotenv
+
+from .parser import parse_page
+from .storage import upsert_record, count_records, set_progress
+
+load_dotenv()
+
+BASE_URL = os.getenv("BASE_URL", "https://www.fragranticarabia.com").rstrip("/")
+USER_AGENT = os.getenv("USER_AGENT", "AtherPerfumeIntelligence/0.1")
+DELAY = max(3.0, float(os.getenv("REQUEST_DELAY_SECONDS", "3")))
+MAX_PAGES = min(100, max(1, int(os.getenv("MAX_PAGES", "100"))))
+TIMEOUT = max(5, int(os.getenv("TIMEOUT_SECONDS", "20")))
+
+def load_urls(path=Path("data/approved_urls.txt")):
+    if not path.exists():
+        return []
+    urls = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            urls.append(line)
+    return list(dict.fromkeys(urls))[:MAX_PAGES]
+
+def collect():
+    urls = load_urls()
+    if not urls:
+        raise RuntimeError("No approved URLs. Populate data/approved_urls.txt first.")
+
+    session = requests.Session()
+    session.headers.update({"User-Agent": USER_AGENT, "Accept": "text/html"})
+    robots_response = session.get(BASE_URL + "/robots.txt", timeout=TIMEOUT)
+    robots_response.raise_for_status()
+    robots = RobotFileParser()
+    robots.parse(robots_response.text.splitlines())
+
+    base_host = urlparse(BASE_URL).netloc.lower()
+    done, skipped = 0, 0
+    for index, url in enumerate(urls, start=1):
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or parsed.netloc.lower() != base_host:
+            skipped += 1
+            continue
+        if not robots.can_fetch(USER_AGENT, url):
+            skipped += 1
+            continue
+        response = session.get(url, timeout=TIMEOUT)
+        if response.status_code in (401, 403, 429):
+            raise RuntimeError(f"Access restriction/status {response.status_code}; stopped without retry or bypass.")
+        response.raise_for_status()
+        record = parse_page(response.text, url)
+        record["retrieved_at"] = datetime.now(timezone.utc).isoformat()
+        upsert_record(record)
+        done += 1
+        set_progress({
+            "target_limit": MAX_PAGES,
+            "approved_urls": len(urls),
+            "processed_this_run": done,
+            "skipped": skipped,
+            "stored_total": count_records(),
+            "last_url": url,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        })
+        if index < len(urls):
+            time.sleep(DELAY)
+    return {"processed": done, "skipped": skipped, "stored_total": count_records()}
