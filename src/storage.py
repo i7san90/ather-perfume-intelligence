@@ -36,6 +36,15 @@ def connect(db_path=DB_PATH):
     conn.commit()
     return conn
 
+def has_source_url(source_url, db_path=DB_PATH):
+    conn = connect(db_path)
+    try:
+        return conn.execute(
+            "SELECT 1 FROM perfumes WHERE source_url = ? LIMIT 1", (source_url,)
+        ).fetchone() is not None
+    finally:
+        conn.close()
+
 def upsert_record(record, db_path=DB_PATH):
     fields = [
         "source_url", "canonical_url", "name", "brand", "description",
