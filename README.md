@@ -15,7 +15,7 @@ A compliant, resumable starter project for collecting perfume-page metadata from
 - Resume-safe SQLite storage with unique source URLs.
 - CSV and XLSX exports.
 - Metadata and JSON-LD extraction.
-- No raw HTML archival by default.
+- No raw HTML archival by default.\n- Offline CSV/JSON import for user-provided or openly licensed datasets.\n- Import normalization for common perfume catalog column names.\n- Import is idempotent by source URL and does not make network requests.
 
 ## Windows setup
 ```powershell
@@ -51,7 +51,7 @@ The collector stops if robots.txt is unavailable, access is denied, or the serve
 The SQLite `perfumes` table stores source URL, canonical URL, name, brand, description, image URL, release year, perfumer, gender, concentration, fragrance family, note groups, accords, ratings, JSON-LD, and retrieval time. Missing fields remain null; they are never inferred.
 
 ## Pilot acceptance criteria
-- Up to 100 explicitly approved URLs processed.
+- Up to 100 explicitly approved URLs processed (live crawler pilot).\n- Offline import tests cover CSV/JSON ingestion and source URL validation.
 - Every row has source URL and retrieval timestamp.
 - No robots disallowance or access-control bypass.
 - Duplicate source URLs are updated rather than duplicated.
