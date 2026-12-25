@@ -55,7 +55,10 @@ def upsert_record(record, db_path=DB_PATH):
     ]
     values = [record.get(key) for key in fields]
     placeholders = ",".join("?" for _ in fields)
-    updates = ",".join(f"{key}=excluded.{key}" for key in fields[1:])
+    updates = ",".join(
+            f"{key}=COALESCE(NULLIF(excluded.{key}, ''), perfumes.{key})"
+            for key in fields[1:]
+        )
     conn = connect(db_path)
     try:
         conn.execute(
