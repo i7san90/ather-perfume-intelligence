@@ -36,8 +36,9 @@ def collect():
 
     session = requests.Session()
     session.headers.update({"User-Agent": USER_AGENT, "Accept": "text/html"})
-    robots_response = session.get(BASE_URL + "/robots.txt", timeout=TIMEOUT)
-    robots_response.raise_for_status()
+    robots_response = session.get(BASE_URL + "/robots.txt", timeout=TIMEOUT, allow_redirects=False)
+    if robots_response.status_code != 200:
+        raise RuntimeError(f"robots.txt unavailable or redirected (HTTP {robots_response.status_code}); collection stopped.")
     robots = RobotFileParser()
     robots.parse(robots_response.text.splitlines())
 
@@ -54,10 +55,15 @@ def collect():
         if has_source_url(url):
             already_saved += 1
             continue
-        response = session.get(url, timeout=TIMEOUT)
+        response = session.get(url, timeout=TIMEOUT, allow_redirects=False)
+        if 300 <= response.status_code < 400:
+            raise RuntimeError(f"Redirect received for {url}; stopped to avoid following an unverified destination.")
         if response.status_code in (401, 403, 429):
             raise RuntimeError(f"Access restriction/status {response.status_code}; stopped without retry or bypass.")
         response.raise_for_status()
+        content_type = response.headers.get("Content-Type", "").lower()
+        if "text/html" not in content_type:
+            raise RuntimeError(f"Unexpected content type for {url}: {content_type or "missing"}; stopped.")
         record = parse_page(response.text, url)
         record["retrieved_at"] = datetime.now(timezone.utc).isoformat()
         upsert_record(record)
