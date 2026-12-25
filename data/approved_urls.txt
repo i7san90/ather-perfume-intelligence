@@ -1,0 +1,2 @@
+# Add only perfume detail-page URLs explicitly approved for collection.
+# One URL per line. No category, search, or profile URLs unless separately approved.
